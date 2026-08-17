@@ -1,0 +1,422 @@
+openapi: '3.0.3'
+info:
+  title: Task Management System
+  version: '1.0'
+servers:
+  - url: https://localhost:8080/v1
+tags:
+  - name: Authentication
+    description: Các API liên quan đến xác thực người dùng
+  - name: Projects
+    description: Quản lý dự án
+  - name: Tasks
+    description: Quản lý công việc trong dự án
+paths:
+  /api/v1/auth/signup:
+    post:
+      summary: Tạo tài khoản
+      tags:
+        - Authentiaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: 
+                - email
+                - password
+                - confirmPassword
+              properties:
+                email:
+                  format: email
+                  type: string
+                password:
+                  type: string
+                confirmPassword:
+                  type: string
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  email:
+                   format: email
+                   type: string
+
+        '409':
+          description: Email is already exists
+        '400':
+          description: Validation failed
+  /api/v1/auth/signin:
+    post:
+      summary: Đăng nhập
+      tags:
+        - Authentiaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  format: email
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken:
+                    type: string
+                  refreshToken:
+                    type: string
+        '400':
+          description: Validation failed
+        '401':
+          description: Unauthorized
+  /api/v1/auth/signout:
+    post:
+      summary: Đăng xuất
+      tags:
+        - Authentiaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - refreshToken
+              properties:
+                refreshToken: 
+                  type: string
+      responses:
+        '200':
+          description: OK
+  /api/v1/auth/refresh:
+    post:
+      summary: Tạo access token mới nếu refresh token chưa hết hạn
+      tags:
+        - Authentiaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - refreshToken
+              properties:
+                refreshToken: 
+                  type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken:
+                    type: string
+        '401':
+          description: Không tìm thấy token/Unauthorized
+        '403':
+          description: Refresh Token hết hạn/không hợp lệ
+  /api/v1/projects:
+    get:
+      summary: Xem toàn bộ danh sách dự án của tôi
+      tags:
+        - Projects
+      responses:
+        '200':
+          description: OK
+    post: 
+      summary: Tạo dự án mới
+      tags:
+        - Projects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - identifier
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                identifier:
+                  type: string
+                  maxLength: 12
+                is_time_tracking: 
+                  type: boolean
+      responses:
+        '201': 
+          description: Created
+        '400':
+          description: Validation Failed
+  /api/v1/projects/{id}:
+    get:
+      summary: Xem chi tiết 1 dự án (Áp dụng redis)
+      tags:
+        - Projects
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: 
+            format: uuid
+            type: string
+      responses:
+        '200':
+          description: OK
+        '404':
+          description: Project not found
+    put: 
+      summary: Cập nhật dự án
+      tags:
+        - Projects
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: 
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - identifier
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                identifier:
+                  type: string
+                  maxLength: 12
+                is_time_tracking: 
+                  type: boolean
+      responses:
+        '200': 
+          description: OK
+        '404':
+          description: Project not found
+    delete: 
+      summary: Xóa dự án
+      tags:
+        - Projects
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: 
+            type: string
+            format: uuid
+      responses:
+        '204': 
+          description: No content
+        '404':
+          description: Project not found
+  /api/v1/projects/{projectId}/tasks:
+    get:
+      summary: Lấy danh sách tasks trong dự án (Có phân trang, lọc theo trạng thái/người thực hiện/thời hạn, tìm kiếm tiêu đề/mô tả)
+      tags:
+        - Tasks
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          description: Số trang
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          description: Số bản ghi mỗi trang
+          schema:
+            type: integer
+            default: 10
+        - name: stateId
+          in: query
+          description: Lọc task theo trạng thái
+          schema:
+            type: string
+            format: uuid
+        - name: assigneeId
+          in: query
+          description: Lọc theo người thực hiện
+          schema: 
+            type: string
+        - name: search
+          in: query
+          description: Tìm kiếm theo tiêu đề hoặc mô tả
+          schema: 
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {type: object}}
+                  meta:
+                    type: object
+                    properties:
+                      total: {type: integer}
+                      page: {type: integer}
+                      limit: {type: integer}
+    post:
+      summary: Tạo task mới và giao task (Gửi email)
+      tags:
+        - Tasks
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - state_id
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                priority:
+                  type: string
+                  enum: [low, medium, high, urgent]
+                state_id: 
+                  format: uuid
+                  type: string
+                type_id: 
+                  format: uuid
+                  type: string
+                start_date:
+                  type: string
+                  format: date
+                target_date:
+                  type: string
+                  format: date
+      responses:
+        '201':
+          description: Created
+        '400':
+          description: Validation Failed
+  /api/v1/tasks/{taskId}:
+    put:
+      summary: Cập nhật trạng thái Task
+      tags:
+        - Tasks
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                state_id: 
+                  format: uuid
+                  type: string
+                name:
+                  type: string
+                priority:
+                  type: string
+      responses:
+        '200':
+          description: OK
+        '404':
+          description: Task not found
+    get:
+      summary: Xem chi tiết task và Activity Log (lịch sử thay đổi)
+      tags:
+        - Tasks
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: string, format: uuid}
+                  name: {type: string}
+                  description: {type: string}
+                  activities: 
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        verb: {type: string}
+                        old_value: {type: string}
+                        new_value: {type: string}
+                        created_at: {type: string, format: date-time}
+        '404':
+          description: Task not found
+    delete:
+      summary: Xóa 1 tasks
+      tags:
+        - Tasks
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Task not found
